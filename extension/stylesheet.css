@@ -1,0 +1,52 @@
+.sysfloat-container {
+    min-width: 250px;
+    padding: 13px 16px;
+    spacing: 5px;
+    color: #f4f7fb;
+    background-color: rgba(18, 22, 30, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px;
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.45);
+    font-family: monospace;
+    font-size: 13px;
+    transition-duration: 150ms;
+}
+
+.sysfloat-container:hover {
+    background-color: rgba(23, 28, 38, 0.96);
+    border-color: rgba(99, 179, 237, 0.55);
+}
+
+.sysfloat-header {
+    color: #63b3ed;
+    font-weight: bold;
+    font-size: 11px;
+    padding-bottom: 4px;
+}
+
+.sysfloat-row {
+    color: #edf2f7;
+}
+
+.sysfloat-details {
+    color: #a0aec0;
+    font-size: 11px;
+    padding-top: 5px;
+}
+
+.sysfloat-warning {
+    border-color: rgba(237, 137, 54, 0.85);
+}
+
+.sysfloat-warning .sysfloat-header {
+    color: #ed8936;
+}
+
+.sysfloat-critical {
+    border-color: rgba(245, 101, 101, 0.95);
+}
+
+.sysfloat-critical .sysfloat-header {
+    color: #f56565;
+}
+

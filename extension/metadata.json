@@ -1,0 +1,8 @@
+{
+  "uuid": "sysfloat@local",
+  "name": "SysFloat 系统监控",
+  "description": "CPU、内存、网络和磁盘状态悬浮窗",
+  "shell-version": ["42", "43", "44"],
+  "version": 1
+}
+

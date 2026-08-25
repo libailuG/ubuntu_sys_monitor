@@ -1,0 +1,15 @@
+[Unit]
+Description=SysFloat floating monitor window
+After=graphical-session.target sysfloat.service
+Requires=sysfloat.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/lib/sysfloat/sysfloat_window.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target
+

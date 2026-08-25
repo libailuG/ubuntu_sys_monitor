@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CONFIG_FILE="${HOME}/.config/sysfloat/window.json"
+COMMAND="${1:-status}"
+VALUE="${2:-}"
+
+case "${COMMAND}" in
+    passthrough)
+        case "${VALUE}" in
+            on) ENABLED=true ;;
+            off) ENABLED=false ;;
+            *)
+                echo "用法: sysfloatctl passthrough on|off" >&2
+                exit 2
+                ;;
+        esac
+        install -d "$(dirname "${CONFIG_FILE}")"
+        /usr/bin/python3 - "${CONFIG_FILE}" "${ENABLED}" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+try:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        data = {}
+except (OSError, json.JSONDecodeError):
+    data = {}
+data["click_through"] = sys.argv[2] == "true"
+temporary = path.with_suffix(".tmp")
+temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+temporary.replace(path)
+PY
+        systemctl --user restart sysfloat-window.service
+        if [[ "${VALUE}" == "on" ]]; then
+            echo "鼠标穿透已启用"
+        else
+            echo "鼠标穿透已关闭"
+        fi
+        ;;
+    status)
+        /usr/bin/python3 - "${CONFIG_FILE}" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+try:
+    data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+except (OSError, json.JSONDecodeError):
+    data = {}
+print("鼠标穿透：" + ("已启用" if data.get("click_through", False) else "已关闭"))
+if "x" in data and "y" in data:
+    print(f"窗口位置：{data['x']}, {data['y']}")
+PY
+        ;;
+    *)
+        echo "用法: sysfloatctl passthrough on|off | status" >&2
+        exit 2
+        ;;
+esac

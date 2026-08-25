@@ -1,0 +1,6 @@
+{
+  "refresh_interval": 1.0,
+  "temperature_warn": 80,
+  "temperature_critical": 90
+}
+

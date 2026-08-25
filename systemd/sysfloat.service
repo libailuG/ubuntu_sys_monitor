@@ -1,0 +1,13 @@
+[Unit]
+Description=SysFloat system metrics collector
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/lib/sysfloat/sysfloat_daemon.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
+

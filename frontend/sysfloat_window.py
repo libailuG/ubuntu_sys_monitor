@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """GTK floating frontend for SysFloat on GNOME/X11."""
 
+import calendar
 import json
+from datetime import date, datetime
 from pathlib import Path
 
 import cairo
@@ -24,20 +26,17 @@ window, #sysfloat-window {
     min-width: 340px;
     padding: 18px;
     color: #f8fafc;
-    background-color: rgba(12, 18, 30, 0.94);
-    border: 1px solid rgba(148, 163, 184, 0.22);
+    background-color: rgba(12, 18, 30, 0.80);
+    border: none;
     border-radius: 18px;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
 }
 #sysfloat-card:hover {
-    background-color: rgba(15, 23, 38, 0.98);
-    border-color: rgba(94, 234, 212, 0.45);
+    background-color: rgba(15, 23, 38, 0.88);
 }
-#sysfloat-card.warning { border-color: #f59e0b; }
-#sysfloat-card.critical { border-color: #fb7185; }
 .metric-card {
     padding: 12px;
-    background-color: rgba(30, 41, 59, 0.56);
+    background-color: rgba(30, 41, 59, 0.42);
     border: 1px solid rgba(148, 163, 184, 0.10);
     border-radius: 12px;
 }
@@ -81,6 +80,24 @@ window, #sysfloat-window {
     color: #64748b;
     font-family: monospace;
     font-size: 11px;
+}
+.countdown-label {
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+.countdown-value {
+    color: #5eead4;
+    font-family: monospace;
+    font-size: 17px;
+    font-weight: bold;
+}
+.payday-value {
+    color: #60a5fa;
+    font-family: monospace;
+    font-size: 15px;
+    font-weight: bold;
 }
 .details {
     color: #94a3b8;
@@ -146,6 +163,8 @@ class SysFloatWindow(Gtk.Window):
         self.drag_moved = False
         self.position_path = Path.home() / ".config/sysfloat/window.json"
         self.window_config = self._load_window_config()
+        self.work_end_hour, self.work_end_minute = self._load_work_end_time()
+        self.payday_day = self._load_payday_day()
         if "x" in self.window_config and "y" in self.window_config:
             self.saved_position = (
                 int(self.window_config["x"]),
@@ -234,6 +253,21 @@ class SysFloatWindow(Gtk.Window):
         io_grid.attach(self.disk_write, 1, 2, 1, 1)
         self.surface.pack_start(io_grid, False, False, 0)
 
+        self.surface.pack_start(Gtk.Separator(), False, False, 0)
+        countdown_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.countdown_label = self._label("", "周一 · 下班倒计时", "countdown-label")
+        countdown_box.pack_start(self.countdown_label, False, False, 0)
+        self.countdown_value = self._label("", "--:--:--", "countdown-value", xalign=1)
+        countdown_box.pack_end(self.countdown_value, False, False, 0)
+        self.surface.pack_start(countdown_box, False, False, 0)
+
+        payday_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.payday_label = self._label("", "发薪倒计时", "countdown-label")
+        payday_box.pack_start(self.payday_label, False, False, 0)
+        self.payday_value = self._label("", "-- 天", "payday-value", xalign=1)
+        payday_box.pack_end(self.payday_value, False, False, 0)
+        self.surface.pack_start(payday_box, False, False, 0)
+
         self.footer = self._label("", "ROOT —  ·  UPTIME —", "footer")
         self.details = self._label("", "等待采集服务…", "details")
         self.surface.pack_start(self.footer, False, False, 0)
@@ -250,6 +284,8 @@ class SysFloatWindow(Gtk.Window):
 
         self.show_all()
         self.details.hide()
+        self._update_countdown()
+        GLib.timeout_add_seconds(1, self._update_countdown)
         GLib.idle_add(self._place_initial)
         self._connect_dbus()
 
@@ -281,6 +317,63 @@ class SysFloatWindow(Gtk.Window):
             return data if isinstance(data, dict) else {}
         except (OSError, TypeError, ValueError, json.JSONDecodeError):
             return {}
+
+    def _load_work_end_time(self):
+        path = Path.home() / ".config/sysfloat/config.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            value = str(data.get("work_end_time", "18:00"))
+            hour_text, minute_text = value.split(":", 1)
+            hour, minute = int(hour_text), int(minute_text)
+            if 0 <= hour <= 23 and 0 <= minute <= 59:
+                return hour, minute
+        except (OSError, AttributeError, TypeError, ValueError, json.JSONDecodeError):
+            pass
+        return 18, 0
+
+    def _load_payday_day(self):
+        path = Path.home() / ".config/sysfloat/config.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            day = int(data.get("payday_day", 15))
+            if 1 <= day <= 31:
+                return day
+        except (OSError, TypeError, ValueError, json.JSONDecodeError):
+            pass
+        return 15
+
+    def _payday_for_month(self, year, month):
+        last_day = calendar.monthrange(year, month)[1]
+        return date(year, month, min(self.payday_day, last_day))
+
+    def _update_countdown(self):
+        now = datetime.now()
+        weekdays = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+        self.countdown_label.set_text(f"{weekdays[now.weekday()]} · 下班倒计时")
+        target = now.replace(
+            hour=self.work_end_hour,
+            minute=self.work_end_minute,
+            second=0,
+            microsecond=0,
+        )
+        remaining = int((target - now).total_seconds())
+        if remaining <= 0:
+            self.countdown_value.set_text("已下班")
+        else:
+            hours, remainder = divmod(remaining, 3600)
+            minutes, seconds = divmod(remainder, 60)
+            self.countdown_value.set_text(f"{hours:02d}:{minutes:02d}:{seconds:02d}")
+
+        today = now.date()
+        payday = self._payday_for_month(today.year, today.month)
+        if today > payday:
+            if today.month == 12:
+                payday = self._payday_for_month(today.year + 1, 1)
+            else:
+                payday = self._payday_for_month(today.year, today.month + 1)
+        days_left = (payday - today).days
+        self.payday_value.set_text("今天发薪" if days_left == 0 else f"{days_left} 天")
+        return GLib.SOURCE_CONTINUE
 
     def _save_position(self):
         x, y = self.get_position()
@@ -453,25 +546,6 @@ class SysFloatWindow(Gtk.Window):
             )
         else:
             self.details.set_text("GPU telemetry unavailable")
-
-        context = self.surface.get_style_context()
-        context.remove_class("warning")
-        context.remove_class("critical")
-        highest = max(
-            float(cpu.get("percent", 0)),
-            float(memory.get("percent", 0)),
-            float(root.get("percent", 0)),
-            float((gpu or {}).get("percent") or 0),
-        )
-        temp = max(
-            float(temperature_value or 0),
-            float((gpu or {}).get("temperature") or 0),
-        )
-        if highest >= 95 or temp >= 90:
-            context.add_class("critical")
-        elif highest >= 80 or temp >= 80:
-            context.add_class("warning")
-
 
 if __name__ == "__main__":
     SysFloatWindow()

@@ -26,7 +26,8 @@ SysFloat 是一个面向 Ubuntu 桌面的轻量系统状态悬浮窗。系统指
 - 全局网络上传、下载速度
 - 块设备实时读写速度
 - 系统运行时间
-- 高负载、高温时自动切换警告或危险边框
+- 同行显示星期与每日下班倒计时，默认倒数到本地时间 18:00
+- 每月发薪倒计时，默认发薪日为每月15日
 - 左键拖动并持久化窗口位置
 - 可切换的 X11 鼠标穿透
 - 用户登录图形桌面后由 systemd user service 自动启动
@@ -253,6 +254,8 @@ cd /path/to/14_sys_monitor
 ```json
 {
   "refresh_interval": 1.0,
+  "work_end_time": "18:00",
+  "payday_day": 15,
   "temperature_warn": 80,
   "temperature_critical": 90
 }
@@ -263,13 +266,15 @@ cd /path/to/14_sys_monitor
 | 字段 | 类型 | 默认值 | 当前状态 |
 | --- | --- | --- | --- |
 | `refresh_interval` | 秒，浮点数 | `1.0` | 已生效，范围会限制在 0.25～10 秒 |
+| `work_end_time` | `HH:MM` 字符串 | `18:00` | 已生效，使用系统本地时间；到点后显示“已下班” |
+| `payday_day` | 1～31 整数 | `15` | 已生效；发薪日当天显示“今天发薪” |
 | `temperature_warn` | 摄氏度 | `80` | 预留；当前 GTK 前端阈值仍固定为 80°C |
 | `temperature_critical` | 摄氏度 | `90` | 预留；当前 GTK 前端阈值仍固定为 90°C |
 
-修改采集配置后重启服务：
+修改配置后重启采集服务和窗口服务：
 
 ```bash
-systemctl --user restart sysfloat.service
+systemctl --user restart sysfloat.service sysfloat-window.service
 ```
 
 刷新间隔越短，界面变化越及时，但 `nvidia-smi` 查询次数和总体开销也越高。一般

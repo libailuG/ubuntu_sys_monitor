@@ -1,6 +1,7 @@
 {
   "refresh_interval": 1.0,
+  "work_end_time": "18:00",
+  "payday_day": 15,
   "temperature_warn": 80,
   "temperature_critical": 90
 }
-

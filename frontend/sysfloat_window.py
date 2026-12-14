@@ -19,132 +19,59 @@ OBJECT_PATH = "/io/github/sysfloat/Monitor"
 INTERFACE = "io.github.sysfloat.Monitor"
 
 CSS = b"""
-window, #sysfloat-window {
-    background-color: transparent;
-}
+#sysfloat-window { background: transparent; }
 #sysfloat-card {
-    min-width: 340px;
-    padding: 18px;
-    color: #f8fafc;
-    background-color: rgba(12, 18, 30, 0.80);
+    min-width: 270px;
+    padding: 11px 15px 12px;
+    background: linear-gradient(125deg, rgba(27,38,57,0.80), rgba(16,23,36,0.80));
     border: none;
-    border-radius: 18px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+    border-radius: 14px;
 }
-#sysfloat-card:hover {
-    background-color: rgba(15, 23, 38, 0.88);
+#sysfloat-card label {
+    color: #f3f7ff;
+    font: 14px Ubuntu, sans-serif;
+    font-feature-settings: "tnum";
 }
-.metric-card {
-    padding: 12px;
-    background-color: rgba(30, 41, 59, 0.42);
-    border: 1px solid rgba(148, 163, 184, 0.10);
-    border-radius: 12px;
-}
-.metric-label {
-    color: #94a3b8;
-    font-size: 11px;
-    font-weight: bold;
-    letter-spacing: 1px;
-}
-.metric-value {
-    color: #f8fafc;
-    font-family: monospace;
-    font-size: 28px;
+#sysfloat-card .percent { font-weight: bold; }
+#sysfloat-card .meta, #sysfloat-card .details { color: #c6d3e5; }
+#sysfloat-card .countdown-value, #sysfloat-card .payday-value {
+    color: #65ead4;
+    font-size: 16px;
     font-weight: bold;
 }
-.metric-meta {
-    color: #94a3b8;
-    font-family: monospace;
-    font-size: 12px;
-}
-.section-label {
-    color: #64748b;
-    font-size: 11px;
-    font-weight: bold;
-    letter-spacing: 1px;
-}
-.section-value {
-    color: #e2e8f0;
-    font-family: monospace;
-    font-size: 14px;
-}
-.vram-label {
-    color: #94a3b8;
-    font-family: monospace;
-    font-size: 10px;
-    font-weight: bold;
-}
-.accent-down { color: #5eead4; }
-.accent-up { color: #a78bfa; }
-.footer {
-    color: #64748b;
-    font-family: monospace;
-    font-size: 11px;
-}
-.countdown-label {
-    color: #94a3b8;
-    font-size: 11px;
-    font-weight: bold;
-    letter-spacing: 1px;
-}
-.countdown-value {
-    color: #5eead4;
-    font-family: monospace;
-    font-size: 17px;
-    font-weight: bold;
-}
-.payday-value {
-    color: #60a5fa;
-    font-family: monospace;
-    font-size: 15px;
-    font-weight: bold;
-}
-.details {
-    color: #94a3b8;
-    font-family: monospace;
-    font-size: 11px;
-    padding-top: 2px;
-}
-separator {
-    background-color: rgba(148, 163, 184, 0.12);
-    min-height: 1px;
-}
-progressbar trough {
+#sysfloat-card .payday-value { color: #85bbff; }
+#sysfloat-card .details { padding-top: 6px; font-size: 13px; }
+separator { background: rgba(255,255,255,0.13); min-height: 1px; margin: 5px 0; }
+#sysfloat-card progressbar.horizontal, #sysfloat-card progressbar.horizontal trough,
+#sysfloat-card progressbar.horizontal progress {
+    min-width: 1px;
     min-height: 6px;
     border: none;
-    border-radius: 4px;
-    background-color: rgba(148, 163, 184, 0.14);
-}
-progressbar progress {
-    min-height: 6px;
-    border: none;
+    box-shadow: none;
     border-radius: 4px;
 }
+progressbar trough { background: rgba(148,163,184,0.22); }
+progressbar progress { background-image: none; }
 .cpu-bar progress { background-color: #5eead4; }
-.gpu-bar progress { background-color: #a78bfa; }
+.gpu-bar progress { background-color: #b097ff; }
+.ram-bar progress { background-color: #60a5fa; }
 .vram-bar progress { background-color: #f472b6; }
-.memory-bar progress { background-color: #60a5fa; }
-tooltip {
-    color: #f8fafc;
-    background-color: #0f172a;
-    border-radius: 8px;
-}
 """
 
 
 def format_rate(value):
     amount = float(value or 0)
-    units = ("B/s", "K/s", "M/s", "G/s")
+    units = ("B/s", "KB/s", "MB/s", "GB/s")
     index = 0
     while amount >= 1024 and index < len(units) - 1:
         amount /= 1024
         index += 1
     digits = 0 if amount >= 100 or index == 0 else 1
-    return f"{amount:.{digits}f}{units[index]}"
+    return f"{amount:.{digits}f} {units[index]}"
 
 
 def format_gib(value):
-    return f"{float(value or 0) / 1073741824:.1f}G"
+    return f"{float(value or 0) / 1073741824:.1f} G"
 
 
 def format_uptime(seconds):
@@ -204,73 +131,58 @@ class SysFloatWindow(Gtk.Window):
             | Gdk.EventMask.POINTER_MOTION_MASK
         )
         self.surface = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL, spacing=11, name="sysfloat-card"
+            orientation=Gtk.Orientation.VERTICAL, spacing=0, name="sysfloat-card"
         )
         self.card.add(self.surface)
         self.add(self.card)
 
-        metrics = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, homogeneous=True)
-        cpu_panel, self.cpu_value, self.cpu_meta, self.cpu_bar = self._metric_panel(
-            "CPU", "cpu-bar"
-        )
-        self.gpu_panel, self.gpu_value, self.gpu_meta, self.gpu_bar = self._metric_panel(
-            "GPU", "gpu-bar"
-        )
-        vram_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-        vram_header.pack_start(self._label("", "VRAM", "vram-label"), False, False, 0)
-        self.gpu_vram_value = self._label("", "—", "vram-label", xalign=1)
-        vram_header.pack_end(self.gpu_vram_value, False, False, 0)
-        self.gpu_vram_bar = Gtk.ProgressBar()
-        self.gpu_vram_bar.get_style_context().add_class("vram-bar")
-        self.gpu_panel.pack_start(vram_header, False, False, 2)
-        self.gpu_panel.pack_start(self.gpu_vram_bar, False, False, 0)
-        metrics.pack_start(cpu_panel, True, True, 0)
-        metrics.pack_start(self.gpu_panel, True, True, 0)
-        self.surface.pack_start(metrics, False, False, 0)
+        self.metrics = {}
+        for name in ("CPU", "GPU", "RAM", "VRAM"):
+            row = Gtk.Box(spacing=5, height_request=25)
+            label = self._label(name)
+            label.set_size_request(45, -1)
+            percent = self._label("—", "percent", xalign=1)
+            percent.set_size_request(39, -1)
+            bar = Gtk.ProgressBar(valign=Gtk.Align.CENTER, margin_start=4, margin_end=4)
+            bar.get_style_context().add_class(name.lower() + "-bar")
+            meta = self._label("—", "meta", xalign=1)
+            meta.set_size_request(58, -1)
+            for widget in (label, percent, bar, meta):
+                row.pack_start(widget, widget is bar, True, 0)
+            self.surface.add(row)
+            self.metrics[name] = (row, percent, bar, meta)
 
-        memory_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
-        memory_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        memory_header.pack_start(self._label("", "MEMORY", "section-label"), False, False, 0)
-        self.memory_value = self._label("", "—", "section-value", xalign=1)
-        memory_header.pack_end(self.memory_value, False, False, 0)
-        self.memory_bar = Gtk.ProgressBar()
-        self.memory_bar.get_style_context().add_class("memory-bar")
-        memory_box.pack_start(memory_header, False, False, 0)
-        memory_box.pack_start(self.memory_bar, False, False, 0)
-        self.surface.pack_start(memory_box, False, False, 0)
+        self.surface.add(Gtk.Separator())
+        self.rates = {}
+        for pair in ((("↓", "download_bps"), ("↑", "upload_bps")),
+                     (("读", "read_bps"), ("写", "write_bps"))):
+            line = Gtk.Box(homogeneous=True, spacing=24, height_request=22)
+            for symbol, key in pair:
+                cell = Gtk.Box()
+                cell.add(self._label(symbol, "meta"))
+                self.rates[key] = self._label("—", xalign=1)
+                cell.pack_end(self.rates[key], False, False, 0)
+                line.add(cell)
+            self.surface.add(line)
 
-        self.surface.pack_start(Gtk.Separator(), False, False, 0)
-        io_grid = Gtk.Grid(column_spacing=22, row_spacing=4, column_homogeneous=True)
-        io_grid.attach(self._label("", "NETWORK", "section-label"), 0, 0, 1, 1)
-        io_grid.attach(self._label("", "DISK I/O", "section-label"), 1, 0, 1, 1)
-        self.network_down = self._label("", "↓ —", "section-value accent-down")
-        self.network_up = self._label("", "↑ —", "section-value accent-up")
-        self.disk_read = self._label("", "R —", "section-value")
-        self.disk_write = self._label("", "W —", "section-value")
-        io_grid.attach(self.network_down, 0, 1, 1, 1)
-        io_grid.attach(self.disk_read, 1, 1, 1, 1)
-        io_grid.attach(self.network_up, 0, 2, 1, 1)
-        io_grid.attach(self.disk_write, 1, 2, 1, 1)
-        self.surface.pack_start(io_grid, False, False, 0)
-
-        self.surface.pack_start(Gtk.Separator(), False, False, 0)
-        countdown_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        self.countdown_label = self._label("", "周一 · 下班倒计时", "countdown-label")
+        self.surface.add(Gtk.Separator())
+        countdown_box = Gtk.Box(spacing=8, height_request=21)
+        self.countdown_label = self._label("周一 · 下班倒计时", "meta")
         countdown_box.pack_start(self.countdown_label, False, False, 0)
-        self.countdown_value = self._label("", "--:--:--", "countdown-value", xalign=1)
+        self.countdown_value = self._label("--:--:--", "countdown-value", xalign=1)
         countdown_box.pack_end(self.countdown_value, False, False, 0)
         self.surface.pack_start(countdown_box, False, False, 0)
 
-        payday_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        self.payday_label = self._label("", "发薪倒计时", "countdown-label")
+        payday_box = Gtk.Box(spacing=8, height_request=21)
+        self.payday_label = self._label("发薪倒计时", "meta")
         payday_box.pack_start(self.payday_label, False, False, 0)
-        self.payday_value = self._label("", "-- 天", "payday-value", xalign=1)
+        self.payday_value = self._label("-- 天", "payday-value", xalign=1)
         payday_box.pack_end(self.payday_value, False, False, 0)
         self.surface.pack_start(payday_box, False, False, 0)
 
-        self.footer = self._label("", "ROOT —  ·  UPTIME —", "footer")
-        self.details = self._label("", "等待采集服务…", "details")
-        self.surface.pack_start(self.footer, False, False, 0)
+        self.details = self._label("等待采集服务…", "details")
+        self.details.set_line_wrap(True)
+        self.details.set_max_width_chars(32)
         self.surface.pack_start(self.details, False, False, 0)
         self.details.set_no_show_all(True)
         self.details.hide()
@@ -290,26 +202,18 @@ class SysFloatWindow(Gtk.Window):
         self._connect_dbus()
 
     @staticmethod
-    def _label(name, text, classes="", xalign=0):
-        label = Gtk.Label(label=text, name=name or None, xalign=xalign)
-        label.set_selectable(False)
-        for class_name in classes.split():
-            label.get_style_context().add_class(class_name)
+    def _label(text, style="", xalign=0):
+        label = Gtk.Label(label=text, xalign=xalign)
+        if style:
+            label.get_style_context().add_class(style)
         return label
 
-    def _metric_panel(self, label_text, bar_class):
-        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        panel.get_style_context().add_class("metric-card")
-        label = self._label("", label_text, "metric-label")
-        value = self._label("", "—", "metric-value")
-        meta = self._label("", "等待数据", "metric-meta")
-        progress = Gtk.ProgressBar()
-        progress.get_style_context().add_class(bar_class)
-        panel.pack_start(label, False, False, 0)
-        panel.pack_start(value, False, False, 0)
-        panel.pack_start(meta, False, False, 0)
-        panel.pack_start(progress, False, False, 0)
-        return panel, value, meta, progress
+    def _set_metric(self, name, value, text):
+        row, percent, bar, meta = self.metrics[name]
+        row.show()
+        percent.set_text("—" if value is None else f"{value:.0f}%")
+        bar.set_fraction(max(0, min(1, (value or 0) / 100)))
+        meta.set_text(text)
 
     def _load_window_config(self):
         try:
@@ -493,59 +397,38 @@ class SysFloatWindow(Gtk.Window):
         network = data.get("network", {})
         disk_io = data.get("disk_io", {})
         root = data.get("root_disk", {})
-        temperature_value = cpu.get("temperature")
-        temperature = "—°C" if temperature_value is None else f"{temperature_value:.0f}°C"
+        def temperature(device):
+            value = device.get("temperature")
+            return "—" if value is None else f"{value:.0f}°C"
 
-        cpu_percent = float(cpu.get("percent", 0))
-        self.cpu_value.set_text(f"{cpu_percent:.0f}%")
-        self.cpu_meta.set_text(f"{temperature}  ·  LOAD {cpu.get('load1', 0)}")
-        self.cpu_bar.set_fraction(max(0, min(1, cpu_percent / 100)))
+        self._set_metric("CPU", cpu.get("percent"), temperature(cpu))
+        self._set_metric("RAM", memory.get("percent"), format_gib(memory.get("used_bytes")))
+        for source in (network, disk_io):
+            for key, value in source.items():
+                if key in self.rates:
+                    self.rates[key].set_text(format_rate(value))
 
+        details = [
+            f"负载 {cpu.get('load1', 0):.2f}   ·   内存总量 {format_gib(memory.get('total_bytes'))}",
+            f"根分区 {root.get('percent', 0):.0f}%   ·   Swap {memory.get('swap_percent', 0):.0f}%",
+            f"已运行 {format_uptime(data.get('uptime_seconds'))}",
+        ]
         if gpu:
-            gpu_percent = float(gpu.get("percent") or 0)
-            gpu_temperature = gpu.get("temperature")
-            gpu_temp_text = "—°C" if gpu_temperature is None else f"{gpu_temperature:.0f}°C"
-            self.gpu_value.set_text(f"{gpu_percent:.0f}%")
-            self.gpu_meta.set_text(
-                f"{gpu_temp_text}  ·  {format_gib(gpu.get('memory_used_bytes'))} VRAM"
-            )
-            self.gpu_bar.set_fraction(max(0, min(1, gpu_percent / 100)))
-            vram_used = float(gpu.get("memory_used_bytes") or 0)
-            vram_total = float(gpu.get("memory_total_bytes") or 0)
-            vram_percent = vram_used * 100 / vram_total if vram_total else 0
-            self.gpu_vram_value.set_text(f"{vram_percent:.0f}%")
-            self.gpu_vram_bar.set_fraction(max(0, min(1, vram_percent / 100)))
-            self.gpu_panel.show()
-        else:
-            self.gpu_panel.hide()
-
-        memory_percent = float(memory.get("percent", 0))
-        self.memory_value.set_text(
-            f"{format_gib(memory.get('used_bytes'))} / "
-            f"{format_gib(memory.get('total_bytes'))}  ·  {memory_percent:.0f}%"
-        )
-        self.memory_bar.set_fraction(max(0, min(1, memory_percent / 100)))
-        self.network_down.set_text(f"↓  {format_rate(network.get('download_bps'))}")
-        self.network_up.set_text(f"↑  {format_rate(network.get('upload_bps'))}")
-        self.disk_read.set_text(f"R  {format_rate(disk_io.get('read_bps'))}")
-        self.disk_write.set_text(f"W  {format_rate(disk_io.get('write_bps'))}")
-        self.footer.set_text(
-            f"ROOT {float(root.get('percent', 0)):.0f}%  ·  "
-            f"SWAP {float(memory.get('swap_percent', 0)):.0f}%  ·  "
-            f"UP {format_uptime(data.get('uptime_seconds'))}"
-        )
-
-        if gpu:
-            gpu_name = gpu.get("name", "GPU").replace("NVIDIA GeForce ", "")
+            self._set_metric("GPU", gpu.get("percent"), temperature(gpu))
+            used = gpu.get("memory_used_bytes")
+            total = gpu.get("memory_total_bytes")
+            fraction = 100 * used / total if total and used is not None else None
+            self._set_metric("VRAM", fraction, format_gib(used) if used is not None else "—")
+            details.append(gpu.get("name", "GPU").replace("NVIDIA GeForce ", ""))
             power = gpu.get("power_watts")
-            power_text = "—W" if power is None else f"{float(power):.1f}W"
-            self.details.set_text(
-                f"{gpu_name}  ·  {power_text}  ·  VRAM "
-                f"{format_gib(gpu.get('memory_used_bytes'))}/"
-                f"{format_gib(gpu.get('memory_total_bytes'))}"
-            )
+            watts = "—" if power is None else f"{power:.1f} W"
+            capacity = format_gib(total) if total else "—"
+            details.append(f"显存总量 {capacity}   ·   功耗 {watts}")
         else:
-            self.details.set_text("GPU telemetry unavailable")
+            for name in ("GPU", "VRAM"):
+                self.metrics[name][0].hide()
+        self.details.set_text("\n".join(details))
+
 
 if __name__ == "__main__":
     SysFloatWindow()

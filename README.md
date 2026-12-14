@@ -190,7 +190,8 @@ export PATH="$HOME/.local/bin:$PATH"
 
 - 按住鼠标左键拖动窗口；
 - 松开后自动保存位置；
-- 不拖动而直接单击，可展开或收起 GPU 型号、功耗等详情。
+- 紧凑视图显示 CPU、GPU、RAM、VRAM 四行指标、网络上下行、磁盘读写和两项倒计时。
+- 单击可展开或收起负载、内存总量、根分区、Swap、运行时间、显卡型号、显存总量和功耗。
 
 ### 鼠标穿透
 
@@ -200,7 +201,7 @@ sysfloatctl passthrough off
 sysfloatctl status
 ```
 
-启用穿透后，窗口右上角显示 `PASS`，所有鼠标事件会传递给下方应用。此时不能
+启用穿透后，鼠标事件会传递给下方应用。可用 `sysfloatctl status` 查看状态。此时不能
 直接点击或拖动悬浮窗，需要先执行 `sysfloatctl passthrough off`。
 
 ### 服务管理
